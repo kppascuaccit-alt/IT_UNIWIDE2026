@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Panel - IT UNIWIDE</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<script src="/config.js"></script>
+
+<style>
+body {
+    font-family: 'Roboto', sans-serif;
+    background: linear-gradient(135deg,#141E30,#243B55);
+    color: #fff;
+    margin: 0;
+    padding: 30px;
+}
+h1 {
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 2.5em;
+    margin-bottom: 20px;
+    color: #FFD700;
+}
+.admin-panel {
+    background: rgba(50,50,50,0.95);
+    padding: 20px;
+    border-radius: 12px;
+    max-width: 1200px;
+    margin: auto;
+}
+.event-block {
+    margin-bottom: 25px;
+    border-bottom: 1px solid #666;
+    padding-bottom: 15px;
+}
+.ranking-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.rank-cell {
+    width: 90px;
+    font-size: 13px;
+}
+select {
+    width: 100%;
+    padding: 5px;
+    border-radius: 5px;
+}
+button {
+    padding: 10px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Orbitron', sans-serif;
+    cursor: pointer;
+    width: 200px;
+    color: white;
+    font-weight: bold;
+}
+.reset-btn { background: #ff4b2b; }
+.export-btn { background: #27ae60; }
+
+.leaderboard-container {
+    margin-top: 20px;
+    background: rgba(255,255,255,0.95);
+    color: #333;
+    border-radius: 12px;
+    padding: 15px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th {
+    background: #2c3e50;
+    color: white;
+    padding: 10px;
+}
+td {
+    text-align: center;
+    padding: 8px;
+    border-bottom: 1px solid #ccc;
+}
+.champion td { background: gold; font-weight: bold; }
+.second-place td { background: silver; font-weight: bold; }
+.third-place td { background: #cd7f32; font-weight: bold; }
+.rt-status{max-width:1200px;margin:0 auto 18px;color:#fff;padding:8px 12px;border-radius:8px;text-align:center;font-weight:500}
+</style>
+</head>
+<body>
+
+<h1>🏆 IT UNIWIDE - Admin Panel</h1>
+
+<div id="adminRtStatus" class="rt-status">Realtime: connecting…</div>
+
+<div class="admin-panel">
+
+<h2>Input Winners Per Event</h2>
+<div id="adminContent"></div>
+
+<div style="display:flex; gap:10px; flex-wrap:wrap;">
+<button class="reset-btn" onclick="resetScores()">Reset Scores</button>
+<button class="export-btn" onclick="exportReport()">Export Full Report</button>
+</div>
+
+<div class="leaderboard-container">
+<h2>Leaderboard</h2>
+<table id="leaderboard">
+<thead>
+<tr>
+<th>Rank</th>
+<th>School</th>
+<th>Total</th>
+<th>🥇</th>
+<th>🥈</th>
+<th>🥉</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+
+const schools = [
+"CSU SOLANA","CSU CARIG","CSU LALLO","CSU SANCHEZ-MIRA",
+"CSU LASAM","CSU PIAT","CSU APARRI","CSU GONZAGA","CSU ANDREWS"
+];
+
+const events = [
+"Database Programming","Web Development (Static)",
+"Web Development (Dynamic)","Digital Poster",
+"Digital Slogan","Photo Journalism",
+"Mobile Vlogging","Extemporaneous Speech",
+"Research Presentation","Quiz Bee","UI/UX Design"
+];
+
+function getPoints(pos){
+    return pos==1?10:
+           pos==2?7:
+           pos==3?5:
+           pos==4?3:
+           pos==5?2:
+           pos==6?1:
+           0;
+}
+
+let data = JSON.parse(localStorage.getItem("leaderboardData")) || {};
+let assigned = JSON.parse(localStorage.getItem("eventResults")) || {};
+
+if(Object.keys(data).length===0){
+    schools.forEach(s=>{
+        data[s]={total:0,first:0,second:0,third:0,events:{}};
+    });
+    localStorage.setItem("leaderboardData",JSON.stringify(data));
+}
+
+function initialize(){
+    createAdminPanel();
+    updateLeaderboard();
+}
+
+function createAdminPanel(){
+    const panel=document.getElementById("adminContent");
+    panel.innerHTML="";
+    events.forEach(event=>{
+        const block=document.createElement("div");
+        block.classList.add("event-block");
+        block.innerHTML=`<strong>${event}</strong>`;
+        const row=document.createElement("div");
+        row.classList.add("ranking-row");
+
+        for(let i=1;i<=9;i++){
+            const cell=document.createElement("div");
+            cell.classList.add("rank-cell");
+            cell.innerHTML=`
+                ${i}:
+                <select onchange="assignPoints('${event}',${i},this)">
+                <option value="">Select</option>
+                ${schools.map(s=>`<option value="${s}">${s}</option>`).join("")}
+                </select>`;
+            row.appendChild(cell);
+        }
+
+        block.appendChild(row);
+        panel.appendChild(block);
+    });
+}
+
+function assignPoints(event,pos,select){
+    const school=select.value;
+    if(!assigned[event]) assigned[event]={};
+
+    if(school==="") return;
+
+    for(let p in assigned[event]){
+        if(assigned[event][p]===school){
+            alert("School already ranked in this event");
+            select.value="";
+            return;
+        }
+    }
+
+    assigned[event][pos]=school;
+
+    let pts=getPoints(pos);
+    data[school].total+=pts;
+
+    if(pos==1) data[school].first++;
+    if(pos==2) data[school].second++;
+    if(pos==3) data[school].third++;
+
+    data[school].events[event]=pos;
+
+    localStorage.setItem("leaderboardData",JSON.stringify(data));
+    localStorage.setItem("eventResults",JSON.stringify(assigned));
+
+    // send realtime update to server (full state)
+    if(window.adminWs && window.adminWs.readyState === WebSocket.OPEN){
+        try{ window.adminWs.send(JSON.stringify({type:'full', data: data})); }catch(e){console.error(e)}
+    }
+
+    updateLeaderboard();
+}
+
+function updateLeaderboard(){
+    let arr=Object.entries(data);
+
+    arr.sort((a,b)=>{
+        if(b[1].total!==a[1].total) return b[1].total-a[1].total;
+        if(b[1].first!==a[1].first) return b[1].first-a[1].first;
+        if(b[1].second!==a[1].second) return b[1].second-a[1].second;
+        return b[1].third-a[1].third;
+    });
+
+    const tbody=document.querySelector("#leaderboard tbody");
+    tbody.innerHTML="";
+    let rankCounter=0;
+
+    arr.forEach(item=>{
+        let rank=item[1].total>0?++rankCounter:0;
+        let cls="";
+        if(rank==1) cls="champion";
+        if(rank==2) cls="second-place";
+        if(rank==3) cls="third-place";
+
+        tbody.innerHTML+=`
+        <tr class="${cls}">
+        <td>${rank}</td>
+        <td>${item[0]}</td>
+        <td>${item[1].total}</td>
+        <td>${item[1].first}</td>
+        <td>${item[1].second}</td>
+        <td>${item[1].third}</td>
+        </tr>`;
+    });
+}
+
+function resetScores(){
+    if(confirm("Reset everything?")){
+        schools.forEach(s=>{
+            data[s]={total:0,first:0,second:0,third:0,events:{}};
+        });
+        assigned={};
+        localStorage.removeItem("leaderboardData");
+        localStorage.removeItem("eventResults");
+        localStorage.setItem("leaderboardData",JSON.stringify(data));
+        updateLeaderboard();
+        if(window.adminWs && window.adminWs.readyState === WebSocket.OPEN){
+            try{ window.adminWs.send(JSON.stringify({type:'full', data: data})); }catch(e){console.error(e)}
+        }
+    }
+}
+
+window.exportReport = function(){
+
+    let csv = "School,Event,Position,Total Points,Gold,Silver,Bronze\n";
+
+    for(let school in data){
+
+        let info = data[school];
+
+        if(!info.events || Object.keys(info.events).length === 0){
+            csv += `${school},-,-,${info.total},${info.first},${info.second},${info.third}\n`;
+        } else {
+            for(let event in info.events){
+                csv += `${school},"${event}",${info.events[event]},${info.total},${info.first},${info.second},${info.third}\n`;
+            }
+        }
+    }
+
+    let blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    let url = URL.createObjectURL(blob);
+
+    let a = document.createElement("a");
+    a.href = url;
+    a.download = "IT_UNIWIDE_Report.csv";
+
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    URL.revokeObjectURL(url);
+};
+
+initialize();
+
+// Setup WebSocket connection for realtime updates
+(function setupAdminRealtime(){
+    const wsUrl = window.WS_URL || 'ws://localhost:3000';
+    let ws;
+    const statusEl = document.getElementById('adminRtStatus');
+    let reconnectDelay = 1000;
+    function setStatus(text, cls){ if(statusEl){ statusEl.textContent = text; statusEl.className = 'rt-status '+(cls||''); } }
+    function connect(){
+        ws = new WebSocket(wsUrl);
+        window.adminWs = ws;
+        setStatus('Realtime: connecting…','connecting');
+        ws.addEventListener('open', ()=>{
+            console.log('Admin connected to realtime server');
+            setStatus('Realtime: connected','connected');
+            reconnectDelay = 1000;
+            try{ ws.send(JSON.stringify({type:'request'})); }catch(e){}
+        });
+        ws.addEventListener('message', ev=>{
+            try{
+                const msg = JSON.parse(ev.data);
+                if(msg.type === 'full'){
+                    // sync local state with server
+                    data = msg.data || data;
+                    localStorage.setItem('leaderboardData', JSON.stringify(data));
+                    updateLeaderboard();
+                }
+            }catch(err){ console.error('Invalid message', err); }
+        });
+        ws.addEventListener('close', ()=>{
+            console.log('Admin realtime disconnected');
+            setStatus('Realtime: disconnected','disconnected');
+            setTimeout(connect, reconnectDelay);
+            reconnectDelay = Math.min(30000, Math.floor(reconnectDelay * 1.5));
+        });
+        ws.addEventListener('error', e=>{
+            console.error('Admin realtime error', e);
+            try{ ws.close(); }catch(e){}
+        });
+    }
+    connect();
+})();
+
+</script>
+</body>
+</html>

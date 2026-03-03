@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IT UNIWIDE</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<script src="/config.js"></script>
+<link rel="stylesheet" href="viewer.css">
+<style>
+body { 
+    font-family:'Roboto',sans-serif; 
+    background: linear-gradient(135deg,#141E30,#243B55); 
+    margin:0; padding:30px; color:#fff;
+}
+h1 {
+    text-align:center;
+    font-family:'Orbitron',sans-serif;
+    font-size:3em;
+    margin-bottom:20px;
+    color:#FFD700;
+}
+.podium-container {
+    display:flex;
+    justify-content:center;
+    align-items:flex-end;
+    margin-bottom:40px;
+    gap:30px;
+    perspective: 1000px;
+}
+.podium {
+    text-align:center;
+    font-weight:bold;
+    border-radius:12px 12px 0 0;
+    padding:10px;
+    transition: all 0.7s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    cursor:pointer;
+    position: relative;
+    height: 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+.podium:hover {
+    transform: scale(1.1) rotateY(10deg);
+    box-shadow: 0 20px 30px rgba(255,255,255,0.2);
+}
+.podium.first { background: gold; color: black; width:120px; }
+.podium.second { background: silver; color:black; width:100px; }
+.podium.third { background: #cd7f32; color:black; width:80px; }
+
+.podium-rank { font-size:22px; font-family:'Orbitron',sans-serif; }
+.podium-school { font-size:16px; font-weight:500; }
+.podium-points { font-size:14px; margin-top:5px; }
+
+.leaderboard-container { width:100%; max-width:1000px; margin:0 auto; }
+table{
+    width:100%;
+    border-collapse:collapse;
+    background:rgba(226,226,192,0.95);
+    color:#333;
+    margin-bottom:15px;
+    font-family:'Roboto',sans-serif;
+}
+th{
+    background:linear-gradient(45deg,#ff416c,#ff4b2b);
+    color:white;
+    padding:12px;
+    font-family:'Orbitron',sans-serif;
+}
+td{padding:10px;text-align:center;border-bottom:1px solid #eee;}
+.champion td{background:gold;font-weight:bold;color:black;}
+.second-place td{background:silver;font-weight:bold;color:black;}
+.third-place td{background:#cd7f32;font-weight:bold;color:black;}
+.rt-status{max-width:1000px;margin:0 auto 18px;color:#fff;padding:8px 12px;border-radius:8px;text-align:center;font-weight:500}
+</style>
+</head>
+<body>
+<h1>🏆 IT UNIWIDE</h1>
+
+<div id="rtStatus" class="rt-status">Realtime: connecting…</div>
+
+<div class="podium-container">
+    <div class="podium second" id="podium2">
+        <div class="podium-rank">2</div>
+        <div class="podium-school">—</div>
+        <div class="podium-points">0 pts</div>
+    </div>
+    <div class="podium first" id="podium1">
+        <div class="podium-rank">1</div>
+        <div class="podium-school">—</div>
+        <div class="podium-points">0 pts</div>
+    </div>
+    <div class="podium third" id="podium3">
+        <div class="podium-rank">3</div>
+        <div class="podium-school">—</div>
+        <div class="podium-points">0 pts</div>
+    </div>
+</div>
+
+<div class="leaderboard-container">
+<table id="leaderboard">
+<thead>
+<tr>
+<th>Rank</th>
+<th>School</th>
+<th>Total Points</th>
+<th>🥇</th>
+<th>🥈</th>
+<th>🥉</th>
+</tr>
+</thead>
+<tbody>
+</tbody>
+</table>
+</div>
+
+<script>
+const schools = ["CSU SOLANA","CSU CARIG","CSU LALLO","CSU SANCHEZ-MIRA","CSU LASAM","CSU PIAT","CSU APARRI","CSU GONZAGA","CSU ANDREWS"];
+
+// Initialize data
+let data = localStorage.getItem("leaderboardData") ? JSON.parse(localStorage.getItem("leaderboardData")) : {};
+if(Object.keys(data).length === 0){
+    schools.forEach(s => data[s] = { total:0, first:0, second:0, third:0 });
+    localStorage.setItem("leaderboardData", JSON.stringify(data));
+}
+let wsConnected = false;
+let prevPodiumData = [{}, {}, {}];
+
+function updateLeaderboard(){
+    let arr = Object.entries(data);
+    arr.sort((a,b)=>{
+        if(b[1].total!==a[1].total) return b[1].total - a[1].total;
+        if(b[1].first!==a[1].first) return b[1].first - a[1].first;
+        if(b[1].second!==a[1].second) return b[1].second - a[1].second;
+        return b[1].third - a[1].third;
+    });
+
+    const tbody = document.querySelector("#leaderboard tbody");
+    tbody.innerHTML = "";
+    let rankCounter = 0;
+
+    arr.forEach(item=>{
+        let rank = item[1].total>0 ? ++rankCounter : 0;
+        let rowClass="";
+        if(rank===1) rowClass="champion";
+        else if(rank===2) rowClass="second-place";
+        else if(rank===3) rowClass="third-place";
+
+        tbody.innerHTML += `<tr class="${rowClass}">
+            <td>${rank}</td>
+            <td>${item[0]}</td>
+            <td>${item[1].total}</td>
+            <td>${item[1].first}</td>
+            <td>${item[1].second}</td>
+            <td>${item[1].third}</td>
+        </tr>`;
+    });
+
+    // Update podium heights dynamically
+    const podiums = [
+        {id:"podium1", data: arr[0]},
+        {id:"podium2", data: arr[1]},
+        {id:"podium3", data: arr[2]}
+    ];
+    console.log('Top3:', arr[0] && arr[0][0], arr[1] && arr[1][0], arr[2] && arr[2][0]);
+
+    const maxHeight = 200; // max podium height
+    const maxPoints = arr[0] ? arr[0][1].total : 1;
+
+    podiums.forEach((p,index)=>{
+        const el = document.getElementById(p.id);
+        if(p.data && p.data[1].total > 0){
+            const pts = p.data[1].total;
+            const height = Math.max(80,(pts/maxPoints)*maxHeight);
+            el.style.height = height + "px";
+            el.querySelector(".podium-school").textContent = p.data[0];
+            el.querySelector(".podium-points").textContent = pts + " pts";
+            prevPodiumData[index] = JSON.parse(JSON.stringify(p.data[1]));
+        } else {
+            el.style.height = "80px";
+            el.querySelector(".podium-school").textContent = "";
+            el.querySelector(".podium-points").textContent = "";
+            prevPodiumData[index] = {};
+        }
+    });
+    
+    localStorage.setItem("leaderboardData", JSON.stringify(data));
+}
+
+updateLeaderboard();
+
+setInterval(()=>{
+    if(wsConnected) return; // real-time active, skip polling
+    let stored = localStorage.getItem("leaderboardData");
+    if(stored) data = JSON.parse(stored);
+    updateLeaderboard();
+}, 500);
+
+// Real-time websocket
+(function setupRealtime(){
+    const wsUrl = window.WS_URL || 'ws://localhost:3000';
+    let ws;
+    const statusEl = document.getElementById('rtStatus');
+    let reconnectDelay=1000;
+    function setStatus(text){ if(statusEl) statusEl.textContent=text; }
+    function connect(){
+        try{ ws=new WebSocket(wsUrl);}catch(e){console.error(e);setStatus('Realtime: error');setTimeout(connect,reconnectDelay);return;}
+        setStatus('Realtime: connecting…');
+        ws.addEventListener('open',()=>{ setStatus('Realtime: connected'); reconnectDelay=1000; wsConnected=true; ws.send(JSON.stringify({type:'request'})); });
+        ws.addEventListener('message',ev=>{ try{const msg=JSON.parse(ev.data); if(msg.type==='full'){ data=msg.data||{}; localStorage.setItem('leaderboardData',JSON.stringify(data)); updateLeaderboard(); }}catch(e){console.error(e);} });
+        ws.addEventListener('close',()=>{ setStatus('Realtime: disconnected'); wsConnected=false; setTimeout(connect,reconnectDelay); reconnectDelay=Math.min(30000,reconnectDelay*1.5); });
+        ws.addEventListener('error',e=>{ console.error(e); try{ws.close();}catch{} });
+    }
+    connect();
+})();
+</script>
+
+</body>
+</html>
+

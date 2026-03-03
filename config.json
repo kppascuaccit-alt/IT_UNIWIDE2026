@@ -1,0 +1,5 @@
+{
+  "host": "localhost",
+  "port": 3000,
+  "description": "Change 'host' to your server IP (e.g., '192.168.1.100') for cross-device access. Keep 'localhost' for local testing."
+}
